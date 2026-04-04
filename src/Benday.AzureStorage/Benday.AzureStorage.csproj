@@ -5,13 +5,26 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Benday.AzureStorage</RootNamespace>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <Version>1.0.0-alpha</Version>
+    <TheVersion>1.0.1</TheVersion>
+    <AssemblyVersion>$(TheVersion).0</AssemblyVersion>
+    <Version>$(TheVersion)-alpha</Version>
     <Authors>Benjamin Day</Authors>
     <Company>Benjamin Day Consulting, Inc.</Company>
     <Description>Simplified Azure Storage access for .NET — blob repositories, table storage repositories, typed queue clients, health checks, and DI helpers.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/benday-inc/Benday.AzureStorage</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/benday-inc/Benday.AzureStorage</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>azure;storage;blob;table;queue;azure-storage;azure-blobs;azure-tables;azure-queues;health-check;dotnet</PackageTags>
+    <PackageReleaseNotes>Initial alpha release. Blob repositories, Table Storage repositories, typed queue clients, queue health checks, and DI helpers for Azure Storage.</PackageReleaseNotes>
+    <Copyright>Copyright (c) Benjamin Day Consulting, Inc. All rights reserved.</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Benday.AzureStorage.UnitTests" />
