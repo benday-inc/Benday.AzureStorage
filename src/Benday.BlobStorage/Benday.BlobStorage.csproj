@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Benday.BlobStorage</RootNamespace>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <TheVersion>1.0.1</TheVersion>
+    <TheVersion>1.1.0</TheVersion>
     <AssemblyVersion>$(TheVersion).0</AssemblyVersion>
     <Version>$(TheVersion)-alpha</Version>
     <Authors>Benjamin Day</Authors>
