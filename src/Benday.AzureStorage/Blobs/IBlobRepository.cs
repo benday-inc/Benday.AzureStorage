@@ -1,3 +1,4 @@
+using Azure;
 using Azure.Storage.Blobs.Models;
 using Azure.Storage.Sas;
 
@@ -23,6 +24,8 @@ public interface IBlobRepository
 
     Task DownloadToFileAsync(string blobPath, string localFilePath);
     Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath);
+    Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath, HttpRange range);
+    Task<BlobProperties> GetPropertiesAsync(string blobPath);
     Task<byte[]> DownloadBytesAsync(string blobPath);
 
     IAsyncEnumerable<BlobItem> ListBlobsAsync(string prefix);

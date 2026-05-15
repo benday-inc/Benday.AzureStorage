@@ -107,6 +107,20 @@ public class BlobRepository : IBlobRepository
         return response.Value;
     }
 
+    public async Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath, HttpRange range)
+    {
+        var blobClient = _containerClient.GetBlobClient(blobPath);
+        var response = await blobClient.DownloadStreamingAsync(new BlobDownloadOptions { Range = range });
+        return response.Value;
+    }
+
+    public async Task<BlobProperties> GetPropertiesAsync(string blobPath)
+    {
+        var blobClient = _containerClient.GetBlobClient(blobPath);
+        var response = await blobClient.GetPropertiesAsync();
+        return response.Value;
+    }
+
     public async Task<byte[]> DownloadBytesAsync(string blobPath)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
