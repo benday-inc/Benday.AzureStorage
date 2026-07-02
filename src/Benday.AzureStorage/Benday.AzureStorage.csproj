@@ -7,7 +7,7 @@
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <TheVersion>1.1</TheVersion>
     <AssemblyVersion>$(TheVersion).0</AssemblyVersion>
-    <Version>$(TheVersion)-alpha</Version>
+    <Version>$(TheVersion)</Version>
     <Authors>Benjamin Day</Authors>
     <Company>Benjamin Day Consulting, Inc.</Company>
     <Description>Simplified Azure Storage access for .NET — blob repositories, table storage repositories, typed queue clients, health checks, and DI helpers.</Description>

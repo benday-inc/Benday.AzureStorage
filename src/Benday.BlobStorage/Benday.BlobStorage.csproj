@@ -7,7 +7,7 @@
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <TheVersion>1.1.0</TheVersion>
     <AssemblyVersion>$(TheVersion).0</AssemblyVersion>
-    <Version>$(TheVersion)-alpha</Version>
+    <Version>$(TheVersion)</Version>
     <Authors>Benjamin Day</Authors>
     <Company>Benjamin Day Consulting, Inc.</Company>
     <Description>Connects entities with blob attachments in Azure Storage. Works with any storage backend — Cosmos DB, Table Storage, EF Core — as long as the entity implements IBlobOwner.</Description>
