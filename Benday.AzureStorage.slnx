@@ -1,0 +1,15 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Benday.AzureStorage/Benday.AzureStorage.csproj" />
+    <Project Path="src/Benday.BlobStorage/Benday.BlobStorage.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Benday.AzureStorage.UnitTests/Benday.AzureStorage.UnitTests.csproj" />
+    <Project Path="test/Benday.BlobStorage.UnitTests/Benday.BlobStorage.UnitTests.csproj" />
+  </Folder>
+</Solution>
