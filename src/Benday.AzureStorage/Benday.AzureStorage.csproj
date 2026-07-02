@@ -5,25 +5,27 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Benday.AzureStorage</RootNamespace>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <TheVersion>1.1</TheVersion>
+    <TheVersion>1.2</TheVersion>
     <AssemblyVersion>$(TheVersion).0</AssemblyVersion>
     <Version>$(TheVersion)</Version>
     <Authors>Benjamin Day</Authors>
     <Company>Benjamin Day Consulting, Inc.</Company>
-    <Description>Simplified Azure Storage access for .NET — blob repositories, table storage repositories, typed queue clients, health checks, and DI helpers.</Description>
+    <Description>Simplified Azure Storage access for .NET — blob repositories, table storage repositories, typed queue clients, health checks, DI helpers, and the BlobBridge for connecting IBlobOwner entities to blob attachments.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <EnforceCodeStyleInBuild>True</EnforceCodeStyleInBuild>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>bdc_mark_128_128.png</PackageIcon>
     <PackageProjectUrl>https://github.com/benday-inc/Benday.AzureStorage</PackageProjectUrl>
     <RepositoryUrl>https://github.com/benday-inc/Benday.AzureStorage</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>azure;storage;blob;table;queue;azure-storage;azure-blobs;azure-tables;azure-queues;health-check;dotnet</PackageTags>
-    <PackageReleaseNotes>Initial alpha release. Blob repositories, Table Storage repositories, typed queue clients, queue health checks, and DI helpers for Azure Storage.</PackageReleaseNotes>
+    <PackageTags>azure;storage;blob;table;queue;azure-storage;azure-blobs;azure-tables;azure-queues;blob-bridge;blob-owner;attachments;health-check;dotnet</PackageTags>
+    <PackageReleaseNotes>Merged the former Benday.BlobStorage package into Benday.AzureStorage. BlobBridge (for connecting IBlobOwner entities to blob attachments) now lives in the Benday.AzureStorage.Blobs namespace. Also includes blob repositories, Table Storage repositories, typed queue clients, queue health checks, and DI helpers.</PackageReleaseNotes>
     <Copyright>Copyright (c) Benjamin Day Consulting, Inc. All rights reserved.</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="..\..\bdc_mark_128_128.png" Pack="true" PackagePath="" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,7 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Benday.Common.Interfaces" Version="1.0.0-*" />
+    <PackageReference Include="Benday.Common.Interfaces" Version="1.0.3" />
     <PackageReference Include="Azure.Storage.Blobs" Version="12.*" />
     <PackageReference Include="Azure.Storage.Queues" Version="12.*" />
     <PackageReference Include="Azure.Data.Tables" Version="12.*" />

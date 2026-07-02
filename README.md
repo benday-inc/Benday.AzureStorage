@@ -1,13 +1,8 @@
 # Benday.AzureStorage
 
-Two NuGet libraries for working with Azure Storage in .NET.
+A single NuGet library for working with Azure Storage in .NET: blob repositories, Table Storage repositories, typed queue clients, health checks, DI helpers, and the `BlobBridge` for connecting entities that implement `IBlobOwner` to blob attachments (works with any storage backend -- Cosmos DB, Table Storage, EF Core, etc.).
 
-| Package | Description |
-|---------|-------------|
-| **Benday.AzureStorage** | Blob repositories, Table Storage repositories, typed queue clients, health checks, and DI helpers |
-| **Benday.BlobStorage** | Connects entities implementing `IBlobOwner` to blob attachments -- works with any storage backend (Cosmos DB, Table Storage, EF Core, etc.) |
-
-Both target .NET 8.0, 9.0, and 10.0.
+Targets .NET 8.0, 9.0, and 10.0.
 
 Written by Benjamin Day  
 Pluralsight Author | Microsoft MVP  
@@ -19,8 +14,7 @@ YouTube: https://www.youtube.com/@_benday
 ## Installation
 
 ```bash
-dotnet add package Benday.AzureStorage --version 1.0.0-alpha
-dotnet add package Benday.BlobStorage --version 1.0.0-alpha
+dotnet add package Benday.AzureStorage
 ```
 
 ## Configuration
@@ -200,7 +194,7 @@ The overloads that take only a `string id` (no partition key) use the `DefaultPa
 
 ## Blob Storage with IBlobOwner
 
-The `BlobBridge<T>` class from **Benday.BlobStorage** lets you attach blobs to any entity that implements `IBlobOwner`. The entity's storage backend doesn't matter -- it could live in Cosmos DB, Table Storage, SQL Server, or anything else. The bridge just needs an `IBlobRepository` for the actual blob operations.
+The `BlobBridge<T>` class lets you attach blobs to any entity that implements `IBlobOwner`. The entity's storage backend doesn't matter -- it could live in Cosmos DB, Table Storage, SQL Server, or anything else. The bridge just needs an `IBlobRepository` for the actual blob operations.
 
 ### Implement IBlobOwner on Your Entity
 
@@ -224,7 +218,7 @@ public class Invoice : IBlobOwner
 ### Use BlobBridge to Attach and Retrieve Files
 
 ```csharp
-using Benday.BlobStorage;
+using Benday.AzureStorage.Blobs;
 
 public class InvoiceAttachmentService
 {

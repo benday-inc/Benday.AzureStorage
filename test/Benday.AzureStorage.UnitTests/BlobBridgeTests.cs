@@ -5,7 +5,7 @@ using Benday.Common.Interfaces;
 using Moq;
 using Xunit;
 
-namespace Benday.BlobStorage.UnitTests;
+namespace Benday.AzureStorage.UnitTests;
 
 public class BlobBridgeTests
 {

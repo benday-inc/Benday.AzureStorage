@@ -1,8 +1,7 @@
 using Azure.Storage.Blobs.Models;
-using Benday.AzureStorage.Blobs;
 using Benday.Common.Interfaces;
 
-namespace Benday.BlobStorage;
+namespace Benday.AzureStorage.Blobs;
 
 /// <summary>
 /// Connects an entity that implements IBlobOwner to its blob attachments
