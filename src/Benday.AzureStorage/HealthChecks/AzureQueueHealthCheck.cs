@@ -44,6 +44,16 @@ public class AzureQueueHealthCheck : IHealthCheck
         var queueProps = await queueClient.GetPropertiesAsync(cancellationToken);
         var poisonProps = await poisonClient.GetPropertiesAsync(cancellationToken);
 
+        if (queueProps is null)
+        {
+            throw new InvalidOperationException($"{nameof(queueProps)} was null");
+        }
+
+        if (poisonProps is null)
+        {
+            throw new InvalidOperationException($"{nameof(poisonProps)} was null");
+        }
+
         var queueDepth = queueProps.Value.ApproximateMessagesCount;
         var poisonDepth = poisonProps.Value.ApproximateMessagesCount;
 
