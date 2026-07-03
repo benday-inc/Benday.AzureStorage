@@ -11,6 +11,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Benday.AzureStorage.Blobs;
 
+/// <summary>
+/// Azure Storage implementation of <see cref="IBlobRepository"/>. Each instance
+/// targets a single blob container obtained from a <see cref="BlobServiceClient"/>.
+/// Optionally creates the container on construction when the configuration
+/// requests structure creation.
+/// </summary>
 public class BlobRepository : IBlobRepository
 {
     private readonly BlobContainerClient _containerClient;
@@ -18,6 +24,16 @@ public class BlobRepository : IBlobRepository
     private readonly IMimeTypeUtil _mimeTypeUtil;
     private readonly ILogger<BlobRepository> _logger;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BlobRepository"/> class for the
+    /// specified container. When <see cref="AzureStorageConfig.CreateStructures"/> is
+    /// true, the container is created if it does not already exist.
+    /// </summary>
+    /// <param name="serviceClient">Blob service client used to obtain the container client.</param>
+    /// <param name="config">Azure Storage configuration controlling behavior such as structure creation.</param>
+    /// <param name="mimeTypeUtil">Utility used to infer content types from blob paths.</param>
+    /// <param name="logger">Logger for diagnostic messages.</param>
+    /// <param name="containerName">Name of the blob container this repository targets.</param>
     public BlobRepository(
         BlobServiceClient serviceClient,
         AzureStorageConfig config,
@@ -37,8 +53,10 @@ public class BlobRepository : IBlobRepository
         }
     }
 
+    /// <inheritdoc />
     public string ContainerName { get; }
 
+    /// <inheritdoc />
     public async Task<string> UploadAsync(
         string blobPath, Stream content,
         string? contentType = null,
@@ -75,6 +93,7 @@ public class BlobRepository : IBlobRepository
         return blobClient.Uri.ToString();
     }
 
+    /// <inheritdoc />
     public async Task<string> UploadFileAsync(
         string blobPath, string localFilePath,
         IDictionary<string, string>? metadata = null,
@@ -84,6 +103,7 @@ public class BlobRepository : IBlobRepository
         return await UploadAsync(blobPath, stream, metadata: metadata, overwrite: overwrite);
     }
 
+    /// <inheritdoc />
     public async Task<string> UploadBytesAsync(
         string blobPath, byte[] content,
         string? contentType = null,
@@ -94,12 +114,14 @@ public class BlobRepository : IBlobRepository
         return await UploadAsync(blobPath, stream, contentType, metadata, overwrite);
     }
 
+    /// <inheritdoc />
     public async Task DownloadToFileAsync(string blobPath, string localFilePath)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
         await blobClient.DownloadToAsync(localFilePath);
     }
 
+    /// <inheritdoc />
     public async Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
@@ -107,6 +129,7 @@ public class BlobRepository : IBlobRepository
         return response.Value;
     }
 
+    /// <inheritdoc />
     public async Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath, HttpRange range)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
@@ -114,6 +137,7 @@ public class BlobRepository : IBlobRepository
         return response.Value;
     }
 
+    /// <inheritdoc />
     public async Task<BlobProperties> GetPropertiesAsync(string blobPath)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
@@ -121,6 +145,7 @@ public class BlobRepository : IBlobRepository
         return response.Value;
     }
 
+    /// <inheritdoc />
     public async Task<byte[]> DownloadBytesAsync(string blobPath)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
@@ -128,6 +153,7 @@ public class BlobRepository : IBlobRepository
         return response.Value.Content.ToArray();
     }
 
+    /// <inheritdoc />
     public async IAsyncEnumerable<BlobItem> ListBlobsAsync(string prefix)
     {
         await foreach (var item in _containerClient
@@ -140,6 +166,7 @@ public class BlobRepository : IBlobRepository
         }
     }
 
+    /// <inheritdoc />
     public async Task<bool> ExistsAsync(string blobPath)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
@@ -147,12 +174,14 @@ public class BlobRepository : IBlobRepository
         return response.Value;
     }
 
+    /// <inheritdoc />
     public async Task DeleteAsync(string blobPath)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
         await blobClient.DeleteIfExistsAsync();
     }
 
+    /// <inheritdoc />
     public async Task DeleteByPrefixAsync(string prefix, int maxConcurrency = 25)
     {
         using var semaphore = new SemaphoreSlim(maxConcurrency);
@@ -177,6 +206,7 @@ public class BlobRepository : IBlobRepository
         await Task.WhenAll(tasks);
     }
 
+    /// <inheritdoc />
     public Uri GetSasUri(
         string blobPath,
         TimeSpan? expiry = null,

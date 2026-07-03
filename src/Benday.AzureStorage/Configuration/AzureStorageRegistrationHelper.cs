@@ -12,6 +12,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Benday.AzureStorage.Configuration;
 
+/// <summary>
+/// Dependency injection extension methods for registering Benday Azure Storage services,
+/// blob repositories, table repositories, and typed queue clients.
+/// </summary>
 public static class AzureStorageRegistrationHelper
 {
     /// <summary>
@@ -19,6 +23,10 @@ public static class AzureStorageRegistrationHelper
     /// QueueClientFactory, and MimeTypeUtil as singletons.
     /// Reads configuration from the named section (default "AzureStorage").
     /// </summary>
+    /// <param name="services">The service collection to add the registrations to.</param>
+    /// <param name="configuration">The configuration root used to bind the storage settings.</param>
+    /// <param name="sectionName">The configuration section name to bind. Defaults to "AzureStorage".</param>
+    /// <returns>The same service collection, to allow chaining.</returns>
     public static IServiceCollection AddBendayAzureStorage(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -59,6 +67,9 @@ public static class AzureStorageRegistrationHelper
     /// Register a BlobRepository scoped to a specific container name.
     /// Multiple containers can be registered by calling this multiple times.
     /// </summary>
+    /// <param name="services">The service collection to add the registration to.</param>
+    /// <param name="containerName">The name of the blob container the repository targets.</param>
+    /// <returns>The same service collection, to allow chaining.</returns>
     public static IServiceCollection AddBlobRepository(
         this IServiceCollection services,
         string containerName)
@@ -77,6 +88,10 @@ public static class AzureStorageRegistrationHelper
     /// <summary>
     /// Register a table repository implementation.
     /// </summary>
+    /// <typeparam name="TRepo">The concrete table repository type to register.</typeparam>
+    /// <typeparam name="TEntity">The table entity type the repository manages.</typeparam>
+    /// <param name="services">The service collection to add the registration to.</param>
+    /// <returns>The same service collection, to allow chaining.</returns>
     public static IServiceCollection AddTableRepository<TRepo, TEntity>(
         this IServiceCollection services)
         where TRepo : Tables.TableRepository<TEntity>
@@ -91,6 +106,11 @@ public static class AzureStorageRegistrationHelper
     /// <summary>
     /// Register a typed queue client for a specific message type and queue name.
     /// </summary>
+    /// <typeparam name="T">The message type sent and received through the queue.</typeparam>
+    /// <param name="services">The service collection to add the registration to.</param>
+    /// <param name="queueName">The name of the queue the client targets.</param>
+    /// <param name="configure">An optional callback to customize the queue options.</param>
+    /// <returns>The same service collection, to allow chaining.</returns>
     public static IServiceCollection AddTypedQueue<T>(
         this IServiceCollection services,
         string queueName,

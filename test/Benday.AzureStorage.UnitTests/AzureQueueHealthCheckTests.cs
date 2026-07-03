@@ -46,11 +46,11 @@ public class AzureQueueHealthCheckTests
             approximateMessagesCount: poisonDepth);
 
         _mockQueueClient
-            .Setup(c => c.GetPropertiesAsync(default))
+            .Setup(c => c.GetPropertiesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Response.FromValue(queueProperties, Mock.Of<Response>()));
 
         _mockPoisonClient
-            .Setup(c => c.GetPropertiesAsync(default))
+            .Setup(c => c.GetPropertiesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Response.FromValue(poisonProperties, Mock.Of<Response>()));
     }
 
@@ -66,7 +66,9 @@ public class AzureQueueHealthCheckTests
         };
 
         var sut = CreateSut(options);
-        var result = await sut.CheckHealthAsync(new HealthCheckContext());
+        var result = await sut.CheckHealthAsync(
+            new HealthCheckContext(), 
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(HealthStatus.Healthy, result.Status);
         Assert.Equal(10, result.Data["queueDepth"]);
@@ -84,7 +86,9 @@ public class AzureQueueHealthCheckTests
         };
 
         var sut = CreateSut(options);
-        var result = await sut.CheckHealthAsync(new HealthCheckContext());
+        var result = await sut.CheckHealthAsync(
+            new HealthCheckContext(), 
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(HealthStatus.Degraded, result.Status);
     }
@@ -101,7 +105,9 @@ public class AzureQueueHealthCheckTests
         };
 
         var sut = CreateSut(options);
-        var result = await sut.CheckHealthAsync(new HealthCheckContext());
+        var result = await sut.CheckHealthAsync(
+            new HealthCheckContext(), 
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(HealthStatus.Unhealthy, result.Status);
     }
@@ -117,7 +123,9 @@ public class AzureQueueHealthCheckTests
         };
 
         var sut = CreateSut(options);
-        var result = await sut.CheckHealthAsync(new HealthCheckContext());
+        var result = await sut.CheckHealthAsync(
+            new HealthCheckContext(), 
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(HealthStatus.Unhealthy, result.Status);
         Assert.Equal(3, result.Data["poisonDepth"]);
@@ -136,7 +144,9 @@ public class AzureQueueHealthCheckTests
         };
 
         var sut = CreateSut(options);
-        var result = await sut.CheckHealthAsync(new HealthCheckContext());
+        var result = await sut.CheckHealthAsync(
+            new HealthCheckContext(), 
+            TestContext.Current.CancellationToken);
 
         Assert.Equal(HealthStatus.Healthy, result.Status);
     }
@@ -148,7 +158,9 @@ public class AzureQueueHealthCheckTests
         var options = new AzureQueueHealthCheckOptions { QueueName = "test-queue" };
 
         var sut = CreateSut(options);
-        var result = await sut.CheckHealthAsync(new HealthCheckContext());
+        var result = await sut.CheckHealthAsync(
+            new HealthCheckContext(), 
+            TestContext.Current.CancellationToken);
 
         Assert.Contains("queueDepth", result.Data.Keys);
         Assert.Contains("poisonDepth", result.Data.Keys);

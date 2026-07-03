@@ -2,10 +2,15 @@ using Microsoft.AspNetCore.StaticFiles;
 
 namespace Benday.AzureStorage.Utilities;
 
+/// <summary>
+/// Default <see cref="IMimeTypeUtil"/> implementation backed by ASP.NET Core's
+/// <see cref="FileExtensionContentTypeProvider"/> extension-to-content-type mappings.
+/// </summary>
 public class MimeTypeUtil : IMimeTypeUtil
 {
     private readonly FileExtensionContentTypeProvider _provider = new();
 
+    /// <inheritdoc />
     public string GetContentType(string filenameOrExtension)
     {
         var extension = filenameOrExtension;
@@ -31,6 +36,7 @@ public class MimeTypeUtil : IMimeTypeUtil
         return "application/octet-stream";
     }
 
+    /// <inheritdoc />
     public string? GetExtension(string contentType)
     {
         foreach (var mapping in _provider.Mappings)
