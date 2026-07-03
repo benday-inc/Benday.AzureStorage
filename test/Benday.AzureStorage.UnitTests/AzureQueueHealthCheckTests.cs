@@ -46,11 +46,11 @@ public class AzureQueueHealthCheckTests
             approximateMessagesCount: poisonDepth);
 
         _mockQueueClient
-            .Setup(c => c.GetPropertiesAsync(default))
+            .Setup(c => c.GetPropertiesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Response.FromValue(queueProperties, Mock.Of<Response>()));
 
         _mockPoisonClient
-            .Setup(c => c.GetPropertiesAsync(default))
+            .Setup(c => c.GetPropertiesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Response.FromValue(poisonProperties, Mock.Of<Response>()));
     }
 
