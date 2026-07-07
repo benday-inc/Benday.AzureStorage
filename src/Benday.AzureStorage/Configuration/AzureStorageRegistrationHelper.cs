@@ -8,6 +8,8 @@ using Benday.AzureStorage.Utilities;
 using Benday.Common.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Benday.AzureStorage.Configuration;
@@ -128,6 +130,61 @@ public static class AzureStorageRegistrationHelper
                 sp.GetRequiredService<QueueClientFactory>(),
                 typedOptions,
                 sp.GetRequiredService<ILogger<TypedQueueClient<T>>>()));
+
+        return services;
+    }
+
+    /// <summary>
+    /// Register a queue listener that drives an <see cref="IQueueMessageHandler{T}"/> for each message
+    /// on a queue, along with the supporting handler, listener options, and (unless already registered)
+    /// the underlying <see cref="TypedQueueClient{T}"/>.
+    /// </summary>
+    /// <typeparam name="T">The message type received from the queue.</typeparam>
+    /// <typeparam name="THandler">The handler that processes each received message.</typeparam>
+    /// <param name="services">The service collection to add the registrations to.</param>
+    /// <param name="queueName">The name of the queue the listener targets.</param>
+    /// <param name="hostAsBackgroundService">
+    /// When true (the default), the listener is also registered as a hosted service so the generic host
+    /// runs its continuous polling loop. Set to false to register the listener without hosting it — for a
+    /// one-shot, triggered pass you resolve <see cref="TypedQueueListener{T}"/> and call
+    /// <see cref="TypedQueueListener{T}.RunOnceAsync"/> yourself (for example, an Azure Container Apps job).
+    /// </param>
+    /// <param name="configureListener">An optional callback to customize the listener polling, visibility, heartbeat, and drain settings.</param>
+    /// <param name="configureQueue">
+    /// An optional callback to customize the underlying queue options. Only applied when a
+    /// <see cref="TypedQueueClient{T}"/> for this type has not already been registered.
+    /// </param>
+    /// <returns>The same service collection, to allow chaining.</returns>
+    public static IServiceCollection AddQueueListener<T, THandler>(
+        this IServiceCollection services,
+        string queueName,
+        bool hostAsBackgroundService = true,
+        Action<TypedQueueListenerOptions>? configureListener = null,
+        Action<TypedQueueOptions>? configureQueue = null)
+        where T : class
+        where THandler : class, IQueueMessageHandler<T>
+    {
+        var queueOptions = new TypedQueueOptions { QueueName = queueName };
+        configureQueue?.Invoke(queueOptions);
+
+        services.TryAddSingleton(new TypedQueueOptions<T>(queueOptions));
+        services.TryAddSingleton<TypedQueueClient<T>>(sp =>
+            new TypedQueueClient<T>(
+                sp.GetRequiredService<QueueClientFactory>(),
+                sp.GetRequiredService<TypedQueueOptions<T>>(),
+                sp.GetRequiredService<ILogger<TypedQueueClient<T>>>()));
+
+        var listenerOptions = new TypedQueueListenerOptions<T>();
+        configureListener?.Invoke(listenerOptions);
+        services.TryAddSingleton(listenerOptions);
+
+        services.TryAddSingleton<IQueueMessageHandler<T>, THandler>();
+        services.TryAddSingleton<TypedQueueListener<T>>();
+
+        if (hostAsBackgroundService)
+        {
+            services.AddHostedService(sp => sp.GetRequiredService<TypedQueueListener<T>>());
+        }
 
         return services;
     }

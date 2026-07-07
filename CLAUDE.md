@@ -40,7 +40,12 @@ Benday.AzureStorage has five areas:
 - **Tables** — Abstract `TableRepository<T>` implementing shared `IAsyncReadableRepository<T, string>`.
   Concrete repos override `TableName`.
 - **Queues** — `QueueClientFactory` for client lifecycle, `TypedQueueClient<T>` for
-  typed send/receive with JSON serialization and poison message handling.
+  typed send/receive with JSON serialization and poison message handling, and
+  `TypedQueueListener<T>` (a `BackgroundService`) which drives an `IQueueMessageHandler<T>`
+  per message with a polling loop, per-message elapsed-time logging, release-on-failure
+  retry, and poison handling. `RunOnceAsync` supports single-message or drain-until-empty
+  passes for triggered/one-shot hosts (e.g. Azure Container Apps jobs). Register with
+  `AddQueueListener<T, THandler>`.
 - **HealthChecks** — `AzureQueueHealthCheck` implementing ASP.NET Core `IHealthCheck`.
 - **Utilities** — `MimeTypeUtil` for content type resolution.
 

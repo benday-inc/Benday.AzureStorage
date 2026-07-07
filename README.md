@@ -466,6 +466,94 @@ Messages are JSON-serialized and Base64-encoded automatically. Messages that exc
 
 ---
 
+## Queue Listeners
+
+`TypedQueueListener<T>` continuously polls a queue and hands each message to an `IQueueMessageHandler<T>`. It builds on `TypedQueueClient<T>` and owns the reusable plumbing -- the polling loop with backoff, per-message elapsed-time logging, releasing failed messages for retry, and moving poison messages aside -- so your handler contains only the domain logic.
+
+### Implement a Handler
+
+```csharp
+using Benday.AzureStorage.Queues;
+
+public class OrderMessageHandler : IQueueMessageHandler<OrderMessage>
+{
+    private readonly ILogger<OrderMessageHandler> _logger;
+
+    public OrderMessageHandler(ILogger<OrderMessageHandler> logger)
+    {
+        _logger = logger;
+    }
+
+    public async Task HandleAsync(
+        TypedQueueMessage<OrderMessage> message, CancellationToken cancellationToken)
+    {
+        var order = message.Body!;
+
+        _logger.LogInformation("Processing order {OrderId}", order.OrderId);
+
+        await FulfillOrderAsync(order, cancellationToken);
+
+        // Return normally to complete (delete) the message.
+        // Throw to release it for retry; once it reaches MaxDequeueCount the
+        // listener moves it to the poison queue automatically.
+    }
+}
+```
+
+### Register as a Hosted Background Service
+
+```csharp
+builder.Services.AddBendayAzureStorage(builder.Configuration);
+
+builder.Services.AddQueueListener<OrderMessage, OrderMessageHandler>(
+    "order-queue",
+    configureListener: opts =>
+    {
+        opts.PollingIntervalWhenEmpty = TimeSpan.FromSeconds(10);
+        opts.PollingIntervalWhenActive = TimeSpan.FromMilliseconds(250);
+        opts.VisibilityTimeout = TimeSpan.FromMinutes(5);
+        opts.HeartbeatInterval = TimeSpan.FromMinutes(1);
+    },
+    configureQueue: queue =>
+    {
+        queue.MaxDequeueCount = 5;
+    });
+```
+
+The generic host starts the listener on startup and stops it on shutdown. `AddQueueListener` also registers the underlying `TypedQueueClient<OrderMessage>` (unless you already registered it with `AddTypedQueue`), so you can inject that client elsewhere to send messages.
+
+`TypedQueueListener<T>` is a `BackgroundService`, so it does not require a web host -- a console or CLI app can register it the same way (`Host.CreateApplicationBuilder(...)` + `AddQueueListener`), or construct it directly and call `StartAsync` / `StopAsync`.
+
+### One-Shot / Triggered Hosts (e.g. Azure Container Apps Jobs)
+
+For a host that is triggered per message rather than left running -- such as an Azure Container Apps job that scales on queue length -- register the listener *without* hosting it and drive a single pass yourself:
+
+```csharp
+builder.Services.AddQueueListener<OrderMessage, OrderMessageHandler>(
+    "order-queue",
+    hostAsBackgroundService: false);
+```
+
+```csharp
+var listener = app.Services.GetRequiredService<TypedQueueListener<OrderMessage>>();
+
+// Handle a single message, then exit -- keeps each job invocation isolated.
+int processed = await listener.RunOnceAsync();
+```
+
+By default `RunOnceAsync` handles at most one message per call, which keeps every invocation isolated (useful when each message should start in a fresh process or container instance). Set `DrainUntilEmpty = true` to keep processing until the queue is empty:
+
+```csharp
+builder.Services.AddQueueListener<OrderMessage, OrderMessageHandler>(
+    "order-queue",
+    hostAsBackgroundService: false,
+    configureListener: opts => opts.DrainUntilEmpty = true);
+```
+
+To react when a message is moved to the poison queue, set `OnPoisonMessage` on the queue options via `configureQueue`.
+
+---
+
 ## Health Checks
 
 Monitor queue depth with ASP.NET Core health checks:

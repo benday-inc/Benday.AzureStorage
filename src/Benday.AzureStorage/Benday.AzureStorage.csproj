@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Benday.AzureStorage</RootNamespace>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <TheVersion>1.2</TheVersion>
+    <TheVersion>1.3</TheVersion>
     <AssemblyVersion>$(TheVersion).0</AssemblyVersion>
     <Version>$(TheVersion)</Version>
     <Authors>Benjamin Day</Authors>
@@ -19,7 +19,7 @@
     <RepositoryUrl>https://github.com/benday-inc/Benday.AzureStorage</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>azure;storage;blob;table;queue;azure-storage;azure-blobs;azure-tables;azure-queues;blob-bridge;blob-owner;attachments;health-check;dotnet</PackageTags>
-    <PackageReleaseNotes>Merged the former Benday.BlobStorage package into Benday.AzureStorage. BlobBridge (for connecting IBlobOwner entities to blob attachments) now lives in the Benday.AzureStorage.Blobs namespace. Also includes blob repositories, Table Storage repositories, typed queue clients, queue health checks, and DI helpers.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.3: Added TypedQueueListener&lt;T&gt;, a BackgroundService that drives an IQueueMessageHandler&lt;T&gt; per message with a polling loop, per-message elapsed-time logging, release-on-failure retry, and poison handling on top of TypedQueueClient&lt;T&gt;. RunOnceAsync supports single-message or drain-until-empty passes for triggered/one-shot hosts such as Azure Container Apps jobs. Register with AddQueueListener&lt;T, THandler&gt;. v1.2: Merged the former Benday.BlobStorage package into Benday.AzureStorage; BlobBridge now lives in the Benday.AzureStorage.Blobs namespace. Also includes blob repositories, Table Storage repositories, typed queue clients, queue health checks, and DI helpers.</PackageReleaseNotes>
     <Copyright>Copyright (c) Benjamin Day Consulting, Inc. All rights reserved.</Copyright>
   </PropertyGroup>
 
@@ -42,6 +42,7 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="*" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="*" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="*" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="*" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="*" />
     <PackageReference Include="Microsoft.AspNetCore.StaticFiles" Version="2.*" />
   </ItemGroup>
