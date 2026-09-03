@@ -20,7 +20,23 @@ if ($Pull) {
 
 # Start the Azurite container
 Write-Host "Starting Azurite container..."
-docker run --name azurite --detach --publish 10000:10000 --publish 10001:10001 --publish 10002:10002 mcr.microsoft.com/azure-storage/azurite azurite --skipApiVersionCheck --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0
+$certDir = Join-Path $PSScriptRoot "devcert"
+
+# OAuth mode requires HTTPS. Without these, Azurite rejects bearer tokens and
+# user-delegation SAS cannot be exercised locally at all.
+if ((Test-Path (Join-Path $certDir "azurite-cert.pem")) -eq $true) {
+    Write-Host "Starting Azurite with OAuth + HTTPS (user-delegation SAS enabled)..."
+    docker run --name azurite --detach --publish 10000:10000 --publish 10001:10001 --publish 10002:10002 `
+        --volume "${certDir}:/certs:ro" `
+        mcr.microsoft.com/azure-storage/azurite `
+        azurite --skipApiVersionCheck --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 `
+        --oauth basic --cert /certs/azurite-cert.pem --key /certs/azurite-key.pem
+}
+else {
+    Write-Host "Starting Azurite over HTTP (shared key only)."
+    Write-Host "To enable user-delegation SAS locally, put azurite-cert.pem and azurite-key.pem in $certDir."
+    docker run --name azurite --detach --publish 10000:10000 --publish 10001:10001 --publish 10002:10002 mcr.microsoft.com/azure-storage/azurite azurite --skipApiVersionCheck --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0
+}
 
 # Show exposed ports
 Write-Host "Exposed ports for 'azurite' container:"

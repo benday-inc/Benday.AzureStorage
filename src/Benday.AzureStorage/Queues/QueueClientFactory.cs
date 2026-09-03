@@ -47,7 +47,7 @@ public class QueueClientFactory
             }
             else if (_config.UseDefaultAzureCredential)
             {
-                var uri = new Uri($"https://{_config.AccountName}.queue.core.windows.net/{name}");
+                var uri = new Uri($"{_config.GetQueueServiceUri().AbsoluteUri.TrimEnd('/')}/{name}");
                 client = new QueueClient(uri, new DefaultAzureCredential());
             }
             else

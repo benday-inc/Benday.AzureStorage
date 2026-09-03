@@ -9,5 +9,6 @@
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/Benday.AzureStorage.UnitTests/Benday.AzureStorage.UnitTests.csproj" />
+    <Project Path="test/Benday.AzureStorage.IntegrationTests/Benday.AzureStorage.IntegrationTests.csproj" />
   </Folder>
 </Solution>

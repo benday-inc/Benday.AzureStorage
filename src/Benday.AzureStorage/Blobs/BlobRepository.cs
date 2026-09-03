@@ -1,6 +1,6 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
-using System.Web;
 using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
@@ -19,10 +19,32 @@ namespace Benday.AzureStorage.Blobs;
 /// </summary>
 public class BlobRepository : IBlobRepository
 {
+    private readonly BlobServiceClient _serviceClient;
     private readonly BlobContainerClient _containerClient;
     private readonly AzureStorageConfig _config;
     private readonly IMimeTypeUtil _mimeTypeUtil;
     private readonly ILogger<BlobRepository> _logger;
+
+    private readonly SemaphoreSlim _delegationKeyLock = new(1, 1);
+    private UserDelegationKey? _delegationKey;
+    private DateTimeOffset _delegationKeyExpiresOn = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// How long a requested user-delegation key is asked to live. Keys may last up to
+    /// seven days; a day keeps the cache useful without holding a long-lived credential.
+    /// </summary>
+    private static readonly TimeSpan DelegationKeyLifetime = TimeSpan.FromHours(24);
+
+    /// <summary>
+    /// How close to expiry a cached delegation key may get before it is refreshed.
+    /// </summary>
+    private static readonly TimeSpan DelegationKeyRefreshWindow = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Clock skew allowance applied to the start time of issued SAS tokens and
+    /// delegation keys.
+    /// </summary>
+    private static readonly TimeSpan ClockSkew = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BlobRepository"/> class for the
@@ -41,6 +63,7 @@ public class BlobRepository : IBlobRepository
         ILogger<BlobRepository> logger,
         string containerName)
     {
+        _serviceClient = serviceClient;
         _config = config;
         _mimeTypeUtil = mimeTypeUtil;
         _logger = logger;
@@ -61,7 +84,8 @@ public class BlobRepository : IBlobRepository
         string blobPath, Stream content,
         string? contentType = null,
         IDictionary<string, string>? metadata = null,
-        bool overwrite = true)
+        bool overwrite = true,
+        CancellationToken cancellationToken = default)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
 
@@ -80,12 +104,12 @@ public class BlobRepository : IBlobRepository
             };
         }
 
-        await blobClient.UploadAsync(content, options);
+        await blobClient.UploadAsync(content, options, cancellationToken);
 
         if (metadata != null && metadata.Count > 0)
         {
             var sanitized = SanitizeMetadata(metadata);
-            await blobClient.SetMetadataAsync(sanitized);
+            await blobClient.SetMetadataAsync(sanitized, cancellationToken: cancellationToken);
         }
 
         _logger.LogDebug("Uploaded blob {BlobPath} to container {Container}", blobPath, ContainerName);
@@ -96,11 +120,14 @@ public class BlobRepository : IBlobRepository
     /// <inheritdoc />
     public async Task<string> UploadFileAsync(
         string blobPath, string localFilePath,
+        string? contentType = null,
         IDictionary<string, string>? metadata = null,
-        bool overwrite = true)
+        bool overwrite = true,
+        CancellationToken cancellationToken = default)
     {
         using var stream = File.OpenRead(localFilePath);
-        return await UploadAsync(blobPath, stream, metadata: metadata, overwrite: overwrite);
+        return await UploadAsync(
+            blobPath, stream, contentType, metadata, overwrite, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -108,56 +135,68 @@ public class BlobRepository : IBlobRepository
         string blobPath, byte[] content,
         string? contentType = null,
         IDictionary<string, string>? metadata = null,
-        bool overwrite = true)
+        bool overwrite = true,
+        CancellationToken cancellationToken = default)
     {
         using var stream = new MemoryStream(content);
-        return await UploadAsync(blobPath, stream, contentType, metadata, overwrite);
+        return await UploadAsync(
+            blobPath, stream, contentType, metadata, overwrite, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task DownloadToFileAsync(string blobPath, string localFilePath)
+    public async Task DownloadToFileAsync(string blobPath, string localFilePath,
+        CancellationToken cancellationToken = default)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
-        await blobClient.DownloadToAsync(localFilePath);
+        await blobClient.DownloadToAsync(localFilePath, cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath)
+    public async Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath,
+        CancellationToken cancellationToken = default)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
-        var response = await blobClient.DownloadStreamingAsync();
+        var response = await blobClient.DownloadStreamingAsync(
+            cancellationToken: cancellationToken);
         return response.Value;
     }
 
     /// <inheritdoc />
-    public async Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath, HttpRange range)
+    public async Task<BlobDownloadStreamingResult> DownloadStreamAsync(string blobPath, HttpRange range,
+        CancellationToken cancellationToken = default)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
-        var response = await blobClient.DownloadStreamingAsync(new BlobDownloadOptions { Range = range });
+        var response = await blobClient.DownloadStreamingAsync(
+            new BlobDownloadOptions { Range = range }, cancellationToken);
         return response.Value;
     }
 
     /// <inheritdoc />
-    public async Task<BlobProperties> GetPropertiesAsync(string blobPath)
+    public async Task<BlobProperties> GetPropertiesAsync(string blobPath,
+        CancellationToken cancellationToken = default)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
-        var response = await blobClient.GetPropertiesAsync();
+        var response = await blobClient.GetPropertiesAsync(
+            cancellationToken: cancellationToken);
         return response.Value;
     }
 
     /// <inheritdoc />
-    public async Task<byte[]> DownloadBytesAsync(string blobPath)
+    public async Task<byte[]> DownloadBytesAsync(string blobPath,
+        CancellationToken cancellationToken = default)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
-        var response = await blobClient.DownloadContentAsync();
+        var response = await blobClient.DownloadContentAsync(cancellationToken);
         return response.Value.Content.ToArray();
     }
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<BlobItem> ListBlobsAsync(string prefix)
+    public async IAsyncEnumerable<BlobItem> ListBlobsAsync(string prefix,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         await foreach (var item in _containerClient
-            .GetBlobsByHierarchyAsync(BlobTraits.None, BlobStates.None, default, prefix, default))
+            .GetBlobsByHierarchyAsync(
+                BlobTraits.None, BlobStates.None, default, prefix, cancellationToken))
         {
             if (item.IsBlob)
             {
@@ -167,34 +206,37 @@ public class BlobRepository : IBlobRepository
     }
 
     /// <inheritdoc />
-    public async Task<bool> ExistsAsync(string blobPath)
+    public async Task<bool> ExistsAsync(string blobPath,
+        CancellationToken cancellationToken = default)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
-        var response = await blobClient.ExistsAsync();
+        var response = await blobClient.ExistsAsync(cancellationToken);
         return response.Value;
     }
 
     /// <inheritdoc />
-    public async Task DeleteAsync(string blobPath)
+    public async Task DeleteAsync(string blobPath,
+        CancellationToken cancellationToken = default)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
-        await blobClient.DeleteIfExistsAsync();
+        await blobClient.DeleteIfExistsAsync(cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task DeleteByPrefixAsync(string prefix, int maxConcurrency = 25)
+    public async Task DeleteByPrefixAsync(string prefix, int maxConcurrency = 25,
+        CancellationToken cancellationToken = default)
     {
         using var semaphore = new SemaphoreSlim(maxConcurrency);
         var tasks = new List<Task>();
 
-        await foreach (var blob in ListBlobsAsync(prefix))
+        await foreach (var blob in ListBlobsAsync(prefix, cancellationToken))
         {
-            await semaphore.WaitAsync();
+            await semaphore.WaitAsync(cancellationToken);
             tasks.Add(Task.Run(async () =>
             {
                 try
                 {
-                    await DeleteAsync(blob.Name);
+                    await DeleteAsync(blob.Name, cancellationToken);
                 }
                 finally
                 {
@@ -207,36 +249,206 @@ public class BlobRepository : IBlobRepository
     }
 
     /// <inheritdoc />
+    public bool CanGenerateSasUri => _containerClient.CanGenerateSasUri;
+
+    /// <inheritdoc />
     public Uri GetSasUri(
         string blobPath,
         TimeSpan? expiry = null,
         BlobSasPermissions permissions = BlobSasPermissions.Read,
-        string? contentDispositionFilename = null)
+        string? contentDispositionFilename = null,
+        bool inline = false)
     {
         var blobClient = _containerClient.GetBlobClient(blobPath);
+
+        var sasBuilder = BuildSasBuilder(
+            blobPath, expiry, permissions, contentDispositionFilename, inline, blobClient.Uri);
+
+        return blobClient.GenerateSasUri(sasBuilder);
+    }
+
+    /// <inheritdoc />
+    public async Task<Uri> GetUserDelegationSasUriAsync(
+        string blobPath,
+        TimeSpan? expiry = null,
+        BlobSasPermissions permissions = BlobSasPermissions.Read,
+        string? contentDispositionFilename = null,
+        bool inline = false,
+        CancellationToken cancellationToken = default)
+    {
+        var blobClient = _containerClient.GetBlobClient(blobPath);
+
+        var sasBuilder = BuildSasBuilder(
+            blobPath, expiry, permissions, contentDispositionFilename, inline, blobClient.Uri);
+
+        var delegationKey = await GetDelegationKeyAsync(cancellationToken);
+
+        var queryParameters = sasBuilder.ToSasQueryParameters(
+            delegationKey, _containerClient.AccountName);
+
+        var uriBuilder = new UriBuilder(blobClient.Uri)
+        {
+            Query = queryParameters.ToString()
+        };
+
+        return uriBuilder.Uri;
+    }
+
+    /// <inheritdoc />
+    public async Task<Uri> GetSasUriAsync(
+        string blobPath,
+        TimeSpan? expiry = null,
+        BlobSasPermissions permissions = BlobSasPermissions.Read,
+        string? contentDispositionFilename = null,
+        bool inline = false,
+        CancellationToken cancellationToken = default)
+    {
+        if (CanGenerateSasUri == true)
+        {
+            return GetSasUri(blobPath, expiry, permissions, contentDispositionFilename, inline);
+        }
+
+        return await GetUserDelegationSasUriAsync(
+            blobPath, expiry, permissions, contentDispositionFilename, inline, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task SetHttpHeadersAsync(
+        string blobPath,
+        string? contentType = null,
+        string? contentDisposition = null,
+        CancellationToken cancellationToken = default)
+    {
+        var blobClient = _containerClient.GetBlobClient(blobPath);
+
+        // SetHttpHeaders replaces the whole header set, so anything not supplied here
+        // would be silently cleared. Read the current values and carry them forward.
+        var existing = await blobClient.GetPropertiesAsync(cancellationToken: cancellationToken);
+
+        var headers = new BlobHttpHeaders
+        {
+            ContentType = contentType ?? existing.Value.ContentType,
+            ContentDisposition = contentDisposition ?? existing.Value.ContentDisposition,
+            CacheControl = existing.Value.CacheControl,
+            ContentEncoding = existing.Value.ContentEncoding,
+            ContentLanguage = existing.Value.ContentLanguage,
+            ContentHash = existing.Value.ContentHash
+        };
+
+        await blobClient.SetHttpHeadersAsync(headers, cancellationToken: cancellationToken);
+
+        _logger.LogDebug(
+            "Set http headers on blob {BlobPath} in container {Container}",
+            blobPath, ContainerName);
+    }
+
+    /// <summary>
+    /// Builds the SAS description shared by the service-SAS and user-delegation-SAS paths.
+    /// </summary>
+    /// <remarks>
+    /// Response header overrides such as content-disposition are part of the signed string,
+    /// so they must be set on the builder before the token is generated. Appending them to
+    /// the query afterwards produces a URI whose signature does not match what the service
+    /// computes, and the request fails authorization.
+    /// </remarks>
+    private BlobSasBuilder BuildSasBuilder(
+        string blobPath,
+        TimeSpan? expiry,
+        BlobSasPermissions permissions,
+        string? contentDispositionFilename,
+        bool inline,
+        Uri blobUri)
+    {
+        var now = DateTimeOffset.UtcNow;
 
         var sasBuilder = new BlobSasBuilder
         {
             BlobContainerName = ContainerName,
             BlobName = blobPath,
             Resource = "b",
-            ExpiresOn = DateTimeOffset.UtcNow.Add(expiry ?? TimeSpan.FromHours(1))
+            StartsOn = now.Subtract(ClockSkew),
+            ExpiresOn = now.Add(expiry ?? TimeSpan.FromHours(1)),
+            Protocol = string.Equals(blobUri.Scheme, "https", StringComparison.OrdinalIgnoreCase)
+                ? SasProtocol.Https
+                : SasProtocol.HttpsAndHttp
         };
+
+        var disposition = BuildContentDisposition(contentDispositionFilename, inline);
+
+        if (string.IsNullOrEmpty(disposition) == false)
+        {
+            sasBuilder.ContentDisposition = disposition;
+        }
 
         sasBuilder.SetPermissions(permissions);
 
-        var sasUri = blobClient.GenerateSasUri(sasBuilder);
+        return sasBuilder;
+    }
 
-        if (!string.IsNullOrEmpty(contentDispositionFilename))
+    internal static string? BuildContentDisposition(string? filename, bool inline)
+    {
+        var hasFilename = string.IsNullOrWhiteSpace(filename) == false;
+
+        if (hasFilename == false)
         {
-            var uriBuilder = new UriBuilder(sasUri);
-            var query = HttpUtility.ParseQueryString(uriBuilder.Query);
-            query["rscd"] = $"attachment; filename=\"{contentDispositionFilename}\"";
-            uriBuilder.Query = query.ToString();
-            return uriBuilder.Uri;
+            return inline == true ? "inline" : null;
         }
 
-        return sasUri;
+        var kind = inline == true ? "inline" : "attachment";
+
+        return $"{kind}; filename=\"{filename}\"";
+    }
+
+    /// <summary>
+    /// Returns a cached user-delegation key, requesting a new one when there is none or
+    /// the cached key is close to expiring.
+    /// </summary>
+    private async Task<UserDelegationKey> GetDelegationKeyAsync(
+        CancellationToken cancellationToken)
+    {
+        if (IsDelegationKeyUsable() == true)
+        {
+            return _delegationKey!;
+        }
+
+        await _delegationKeyLock.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (IsDelegationKeyUsable() == true)
+            {
+                return _delegationKey!;
+            }
+
+            var now = DateTimeOffset.UtcNow;
+            var expiresOn = now.Add(DelegationKeyLifetime);
+
+            var response = await _serviceClient.GetUserDelegationKeyAsync(
+                now.Subtract(ClockSkew), expiresOn, cancellationToken);
+
+            _delegationKey = response.Value;
+            _delegationKeyExpiresOn = expiresOn;
+
+            _logger.LogDebug(
+                "Obtained a user delegation key valid until {ExpiresOn}", expiresOn);
+
+            return _delegationKey;
+        }
+        finally
+        {
+            _delegationKeyLock.Release();
+        }
+    }
+
+    private bool IsDelegationKeyUsable()
+    {
+        if (_delegationKey == null)
+        {
+            return false;
+        }
+
+        return _delegationKeyExpiresOn >
+            DateTimeOffset.UtcNow.Add(DelegationKeyRefreshWindow);
     }
 
     private static IDictionary<string, string> SanitizeMetadata(

@@ -6,12 +6,14 @@ on:
     paths:
       - 'src/Benday.AzureStorage/**'
       - 'test/Benday.AzureStorage.UnitTests/**'
+      - 'test/Benday.AzureStorage.IntegrationTests/**'
       - '.github/workflows/benday-azurestorage.yml'
   pull_request:
     branches: [ "main" ]
     paths:
       - 'src/Benday.AzureStorage/**'
       - 'test/Benday.AzureStorage.UnitTests/**'
+      - 'test/Benday.AzureStorage.IntegrationTests/**'
       - '.github/workflows/benday-azurestorage.yml'
   workflow_dispatch:
 
