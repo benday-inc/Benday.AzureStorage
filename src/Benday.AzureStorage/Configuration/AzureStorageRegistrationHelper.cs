@@ -47,11 +47,9 @@ public static class AzureStorageRegistrationHelper
         else if (config.UseDefaultAzureCredential)
         {
             var credential = new DefaultAzureCredential();
-            var blobUri = new Uri($"https://{config.AccountName}.blob.core.windows.net");
-            var tableUri = new Uri($"https://{config.AccountName}.table.core.windows.net");
 
-            services.AddSingleton(new BlobServiceClient(blobUri, credential));
-            services.AddSingleton(new TableServiceClient(tableUri, credential));
+            services.AddSingleton(new BlobServiceClient(config.GetBlobServiceUri(), credential));
+            services.AddSingleton(new TableServiceClient(config.GetTableServiceUri(), credential));
         }
         else
         {
