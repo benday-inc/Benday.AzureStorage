@@ -33,15 +33,16 @@ public class BlobBridgeTests
         _mockBlobs
             .Setup(b => b.UploadAsync(
                 "tenant-1/entity-1/test.pdf", stream,
-                null, metadata, true))
+                null, metadata, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync("https://blob.url/test.pdf");
 
-        var result = await _sut.AttachAsync(_entity, "test.pdf", stream, metadata);
+        var result = await _sut.AttachAsync(
+            _entity, "test.pdf", stream, metadata: metadata);
 
         Assert.Equal("https://blob.url/test.pdf", result);
         _mockBlobs.Verify(b => b.UploadAsync(
             "tenant-1/entity-1/test.pdf", stream,
-            null, metadata, true), Times.Once);
+            null, metadata, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -50,7 +51,7 @@ public class BlobBridgeTests
         _mockBlobs
             .Setup(b => b.UploadFileAsync(
                 "tenant-1/entity-1/doc.txt", "/tmp/doc.txt",
-                null, true))
+                null, null, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync("https://blob.url/doc.txt");
 
         var result = await _sut.AttachFileAsync(_entity, "doc.txt", "/tmp/doc.txt");
@@ -58,7 +59,7 @@ public class BlobBridgeTests
         Assert.Equal("https://blob.url/doc.txt", result);
         _mockBlobs.Verify(b => b.UploadFileAsync(
             "tenant-1/entity-1/doc.txt", "/tmp/doc.txt",
-            null, true), Times.Once);
+            null, null, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -69,7 +70,7 @@ public class BlobBridgeTests
         _mockBlobs
             .Setup(b => b.UploadBytesAsync(
                 "tenant-1/entity-1/data.bin", content,
-                null, null, true))
+                null, null, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync("https://blob.url/data.bin");
 
         var result = await _sut.AttachBytesAsync(_entity, "data.bin", content);
@@ -174,6 +175,79 @@ public class BlobBridgeTests
         var result = await _sut.DownloadAttachmentBytesAsync(_entity, "data.bin");
 
         Assert.Equal(expected, result);
+    }
+
+    /// <summary>
+    /// The evidence case: a client uploaded the file directly with a SAS, so the server
+    /// stamps the content type it verified rather than trusting the uploader.
+    /// </summary>
+    [Fact]
+    public async Task SetAttachmentHttpHeadersAsync_TargetsThePrefixedPath()
+    {
+        await _sut.SetAttachmentHttpHeadersAsync(
+            _entity, "clip.webm", contentType: "video/webm", contentDisposition: "inline");
+
+        _mockBlobs.Verify(b => b.SetHttpHeadersAsync(
+            "tenant-1/entity-1/clip.webm", "video/webm", "inline",
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetAttachmentSasUriAsync_DelegatesToTheCredentialAwareOverload()
+    {
+        var expected = new Uri("https://blob.url/tenant-1/entity-1/shot.png?sig=abc");
+        var expiry = TimeSpan.FromMinutes(5);
+
+        _mockBlobs
+            .Setup(b => b.GetSasUriAsync(
+                "tenant-1/entity-1/shot.png", expiry, BlobSasPermissions.Read,
+                null, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        var actual = await _sut.GetAttachmentSasUriAsync(
+            _entity, "shot.png", expiry, inline: true);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public async Task GetAttachmentPropertiesAsync_TargetsThePrefixedPath()
+    {
+        await _sut.GetAttachmentPropertiesAsync(_entity, "shot.png");
+
+        _mockBlobs.Verify(b => b.GetPropertiesAsync(
+            "tenant-1/entity-1/shot.png", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Reading the leading bytes of a large file without pulling the whole thing.
+    /// </summary>
+    [Fact]
+    public async Task DownloadAttachmentStreamAsync_WithRange_PassesTheRangeThrough()
+    {
+        var range = new Azure.HttpRange(0, 512);
+
+        await _sut.DownloadAttachmentStreamAsync(_entity, "clip.webm", range);
+
+        _mockBlobs.Verify(b => b.DownloadStreamAsync(
+            "tenant-1/entity-1/clip.webm", range,
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// The bridge used to swallow the content type, so every attachment was typed purely
+    /// by its file extension.
+    /// </summary>
+    [Fact]
+    public async Task AttachAsync_ForwardsAnExplicitContentType()
+    {
+        using var stream = new MemoryStream(new byte[] { 1 });
+
+        await _sut.AttachAsync(_entity, "shot", stream, contentType: "image/png");
+
+        _mockBlobs.Verify(b => b.UploadAsync(
+            "tenant-1/entity-1/shot", stream, "image/png", null, true,
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     public class TestBlobEntity : IBlobOwner
