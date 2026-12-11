@@ -8,6 +8,10 @@
         <IsPackable>false</IsPackable>
         <IsTestProject>true</IsTestProject>
         <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+        <!-- When Azurite isn't running, every test self-skips and the run reports
+             "zero tests ran" (exit code 8). Treat that as success so a no-Docker
+             `dotnet test` of the whole solution stays green; real failures (exit 2) still surface. -->
+        <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="xunit.v3.mtp-v2"

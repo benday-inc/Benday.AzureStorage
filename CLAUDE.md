@@ -58,5 +58,10 @@ Benday.AzureStorage has five areas:
 
 ## Testing
 
-Unit tests only. No Azure connection or emulator required.
+Unit tests need no Azure connection or emulator. The integration tests
+(`test/Benday.AzureStorage.IntegrationTests`) run against Azurite started with OAuth + HTTPS
+(`./start-azurite.ps1` with `devcert/azurite-cert.pem` and `devcert/azurite-key.pem` present);
+they skip when it isn't running, except in CI (`CI=true`), where an unreachable emulator fails
+the run. The `integration-tests` job in `.github/workflows/benday-azurestorage.yml` generates
+the certificate and starts Azurite in Docker on every push and pull request.
 Tests use xUnit and Moq. Test projects target net10.0 and net11.0.

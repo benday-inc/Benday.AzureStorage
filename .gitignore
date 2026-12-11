@@ -416,3 +416,6 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Self-signed certificate for running Azurite with OAuth + HTTPS (see start-azurite.ps1)
+devcert/
