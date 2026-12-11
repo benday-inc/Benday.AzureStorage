@@ -109,6 +109,17 @@ public class TypedQueueListener<T> : BackgroundService where T : class
                 {
                     break;
                 }
+                catch (Exception ex)
+                {
+                    // A failure outside the handler (receiving, or moving to the poison queue) is
+                    // usually a transient storage error. Letting it escape would fault the service
+                    // and stop the host, so log it and back off for the empty-queue interval.
+                    _logger.LogError(ex,
+                        "Queue listener '{QueueName}': error polling the queue; retrying after the empty-queue interval.",
+                        QueueName);
+
+                    outcome = QueueMessageOutcome.Empty;
+                }
 
                 if (_options.HeartbeatInterval > TimeSpan.Zero &&
                     heartbeat.Elapsed >= _options.HeartbeatInterval)

@@ -4,12 +4,12 @@
 
 One NuGet library for working with Azure Storage in .NET:
 
-- **Benday.AzureStorage** (v1.2) — Blob repositories, Table Storage repositories,
+- **Benday.AzureStorage** (v1.5) — Blob repositories, Table Storage repositories,
   typed queue clients, queue health checks, DI helpers, MIME type utilities, and
   the `BlobBridge` for connecting `IBlobOwner` entities to blob attachments
   (storage-backend-agnostic).
 
-Targets .NET 8.0, 9.0, and 10.0.
+Targets .NET 10.0 and 11.0.
 Depends on `Benday.Common.Interfaces` NuGet package for shared identity and repository interfaces.
 
 > The former **Benday.BlobStorage** package was merged into Benday.AzureStorage.
@@ -59,4 +59,4 @@ Benday.AzureStorage has five areas:
 ## Testing
 
 Unit tests only. No Azure connection or emulator required.
-Tests use xUnit and Moq. Test projects target net10.0.
+Tests use xUnit and Moq. Test projects target net10.0 and net11.0.

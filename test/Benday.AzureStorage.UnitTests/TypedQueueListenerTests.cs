@@ -99,6 +99,40 @@ public class TypedQueueListenerTests
     }
 
     [Fact]
+    public async Task Execute_ReceiveThrows_KeepsPollingInsteadOfFaulting()
+    {
+        _listenerOptions.PollingIntervalWhenEmpty = TimeSpan.FromMilliseconds(10);
+
+        var calls = 0;
+        var polledAgain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _mockQueueClient
+            .Setup(c => c.ReceiveMessageAsync(It.IsAny<TimeSpan?>(), default))
+            .Returns(() =>
+            {
+                if (Interlocked.Increment(ref calls) == 1)
+                {
+                    throw new RequestFailedException("transient storage failure");
+                }
+
+                polledAgain.TrySetResult();
+
+                return Task.FromResult(
+                    Response.FromValue<QueueMessage>(null!, Mock.Of<Response>()));
+            });
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var listener = CreateListener();
+
+        await listener.StartAsync(cancellationToken);
+        await polledAgain.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+        await listener.StopAsync(cancellationToken);
+
+        Assert.True(listener.ExecuteTask!.IsCompletedSuccessfully);
+        Assert.Empty(_handler.Handled);
+    }
+
+    [Fact]
     public async Task RunOnce_AtDequeueThreshold_MovesToPoisonWithoutHandling()
     {
         SetupReceive(MakeMessage("msg-3", "pop-3", new TestMessage { Name = "c", Value = 3 }, 5));

@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Benday.AzureStorage</RootNamespace>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <TheVersion>1.4</TheVersion>
+    <TheVersion>1.5</TheVersion>
     <AssemblyVersion>$(TheVersion).0</AssemblyVersion>
     <Version>$(TheVersion)</Version>
     <Authors>Benjamin Day</Authors>
@@ -19,7 +19,7 @@
     <RepositoryUrl>https://github.com/benday-inc/Benday.AzureStorage</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>azure;storage;blob;table;queue;azure-storage;azure-blobs;azure-tables;azure-queues;blob-bridge;blob-owner;attachments;health-check;dotnet</PackageTags>
-    <PackageReleaseNotes>v1.4: User-delegation SAS. GetUserDelegationSasUriAsync and GetSasUriAsync sign with a delegation key from Microsoft Entra ID, so SAS URIs now work under a managed identity or any other token credential rather than requiring a shared account key; the key is cached and refreshed near expiry, and CanGenerateSasUri reports whether a service SAS is possible. Service endpoints are configurable via EndpointSuffix and explicit BlobServiceUri/TableServiceUri/QueueServiceUri, which is what lets a token-credential client target the Azurite emulator. BlobBridge gains SAS-async, GetAttachmentProperties, ranged download, SetAttachmentHttpHeaders, and a content-type argument on the attach methods. New SetHttpHeadersAsync on IBlobRepository stamps content type and disposition on an existing blob without clearing the other headers. Content disposition supports inline rendering and is now signed into the SAS - previously it was appended to the query after signing, which produced a URI the service rejected. CancellationToken added throughout the blob API. Breaking: UploadFileAsync gained a contentType parameter in third position, matching UploadAsync. v1.3: Added TypedQueueListener&lt;T&gt;, a BackgroundService that drives an IQueueMessageHandler&lt;T&gt; per message with a polling loop, per-message elapsed-time logging, release-on-failure retry, and poison handling on top of TypedQueueClient&lt;T&gt;. RunOnceAsync supports single-message or drain-until-empty passes for triggered/one-shot hosts such as Azure Container Apps jobs. Register with AddQueueListener&lt;T, THandler&gt;. v1.2: Merged the former Benday.BlobStorage package into Benday.AzureStorage; BlobBridge now lives in the Benday.AzureStorage.Blobs namespace. Also includes blob repositories, Table Storage repositories, typed queue clients, queue health checks, and DI helpers.</PackageReleaseNotes>
+    <PackageReleaseNotes>v1.5: Breaking: now targets .NET 10 and .NET 11; the net8.0 and net9.0 targets were dropped because both runtimes are out of support. Microsoft.Extensions.* dependencies are pinned to the major version matching each target framework. v1.4: User-delegation SAS. GetUserDelegationSasUriAsync and GetSasUriAsync sign with a delegation key from Microsoft Entra ID, so SAS URIs now work under a managed identity or any other token credential rather than requiring a shared account key; the key is cached and refreshed near expiry, and CanGenerateSasUri reports whether a service SAS is possible. Service endpoints are configurable via EndpointSuffix and explicit BlobServiceUri/TableServiceUri/QueueServiceUri, which is what lets a token-credential client target the Azurite emulator. BlobBridge gains SAS-async, GetAttachmentProperties, ranged download, SetAttachmentHttpHeaders, and a content-type argument on the attach methods. New SetHttpHeadersAsync on IBlobRepository stamps content type and disposition on an existing blob without clearing the other headers. Content disposition supports inline rendering and is now signed into the SAS - previously it was appended to the query after signing, which produced a URI the service rejected. CancellationToken added throughout the blob API. Breaking: UploadFileAsync gained a contentType parameter in third position, matching UploadAsync. v1.3: Added TypedQueueListener&lt;T&gt;, a BackgroundService that drives an IQueueMessageHandler&lt;T&gt; per message with a polling loop, per-message elapsed-time logging, release-on-failure retry, and poison handling on top of TypedQueueClient&lt;T&gt;. RunOnceAsync supports single-message or drain-until-empty passes for triggered/one-shot hosts such as Azure Container Apps jobs. Register with AddQueueListener&lt;T, THandler&gt;. v1.2: Merged the former Benday.BlobStorage package into Benday.AzureStorage; BlobBridge now lives in the Benday.AzureStorage.Blobs namespace. Also includes blob repositories, Table Storage repositories, typed queue clients, queue health checks, and DI helpers.</PackageReleaseNotes>
     <Copyright>Copyright (c) Benjamin Day Consulting, Inc. All rights reserved.</Copyright>
   </PropertyGroup>
 
@@ -27,6 +27,13 @@
     <None Include="README.md" Pack="true" PackagePath="" />
     <None Include="..\..\bdc_mark_128_128.png" Pack="true" PackagePath="" />
   </ItemGroup>
+
+  <!-- Microsoft.Extensions.* follow the target framework's major version. A bare "*" would
+       float every target to the newest major, which may not ship assets for older targets. -->
+  <PropertyGroup>
+    <MicrosoftExtensionsVersion Condition="'$(TargetFramework)' == 'net10.0'">10.0.*</MicrosoftExtensionsVersion>
+    <MicrosoftExtensionsVersion Condition="'$(TargetFramework)' == 'net11.0'">11.0.*</MicrosoftExtensionsVersion>
+  </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Benday.AzureStorage.UnitTests" />
@@ -38,12 +45,12 @@
     <PackageReference Include="Azure.Storage.Queues" Version="12.*" />
     <PackageReference Include="Azure.Data.Tables" Version="12.*" />
     <PackageReference Include="Azure.Identity" Version="1.*" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="*" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="*" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="*" />
-    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="*" />
-    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="*" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="*" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="$(MicrosoftExtensionsVersion)" />
     <PackageReference Include="Microsoft.AspNetCore.StaticFiles" Version="2.*" />
   </ItemGroup>
 </Project>

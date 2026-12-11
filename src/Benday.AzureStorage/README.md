@@ -2,7 +2,7 @@
 
 Simplified Azure Storage access for .NET -- blob repositories, Table Storage repositories, typed queue clients, queue health checks, and DI helpers.
 
-Targets .NET 8.0, 9.0, and 10.0.
+Targets .NET 10.0 and 11.0.
 
 Written by Benjamin Day
 Pluralsight Author | Microsoft MVP
