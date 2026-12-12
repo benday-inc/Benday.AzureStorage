@@ -1,15 +1,11 @@
-using Microsoft.AspNetCore.StaticFiles;
-
 namespace Benday.AzureStorage.Utilities;
 
 /// <summary>
-/// Default <see cref="IMimeTypeUtil"/> implementation backed by ASP.NET Core's
-/// <see cref="FileExtensionContentTypeProvider"/> extension-to-content-type mappings.
+/// Default <see cref="IMimeTypeUtil"/> implementation backed by a built-in table of
+/// extension-to-content-type mappings. Extensions are matched case-insensitively.
 /// </summary>
 public class MimeTypeUtil : IMimeTypeUtil
 {
-    private readonly FileExtensionContentTypeProvider _provider = new();
-
     /// <inheritdoc />
     public string GetContentType(string filenameOrExtension)
     {
@@ -27,8 +23,7 @@ public class MimeTypeUtil : IMimeTypeUtil
             extension = "." + extension;
         }
 
-        // Use a dummy filename for the provider lookup
-        if (_provider.TryGetContentType("file" + extension, out var contentType))
+        if (MimeTypeMappings.ByExtension.TryGetValue(extension, out var contentType))
         {
             return contentType;
         }
@@ -39,11 +34,12 @@ public class MimeTypeUtil : IMimeTypeUtil
     /// <inheritdoc />
     public string? GetExtension(string contentType)
     {
-        foreach (var mapping in _provider.Mappings)
+        // First match wins, in the table's declared order.
+        foreach (var (extension, mappedContentType) in MimeTypeMappings.All)
         {
-            if (string.Equals(mapping.Value, contentType, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(mappedContentType, contentType, StringComparison.OrdinalIgnoreCase))
             {
-                return mapping.Key;
+                return extension;
             }
         }
 

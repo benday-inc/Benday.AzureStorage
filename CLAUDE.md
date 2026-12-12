@@ -4,7 +4,7 @@
 
 One NuGet library for working with Azure Storage in .NET:
 
-- **Benday.AzureStorage** (v1.5) — Blob repositories, Table Storage repositories,
+- **Benday.AzureStorage** (v1.6) — Blob repositories, Table Storage repositories,
   typed queue clients, queue health checks, DI helpers, MIME type utilities, and
   the `BlobBridge` for connecting `IBlobOwner` entities to blob attachments
   (storage-backend-agnostic).
