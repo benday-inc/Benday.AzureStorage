@@ -55,6 +55,29 @@ public class MimeTypeUtilTests
         Assert.Equal(expected, result);
     }
 
+    [Theory]
+    [InlineData("PHOTO.PNG", "image/png")]
+    [InlineData(".JpG", "image/jpeg")]
+    [InlineData("archive.tar.gz", "application/x-gzip")]
+    [InlineData("picture.webp", "image/webp")]
+    [InlineData("font.woff2", "font/woff2")]
+    [InlineData("zip", "application/x-zip-compressed")]
+    public void GetContentType_MatchesTheBuiltInTable(string input, string expected)
+    {
+        var result = _sut.GetContentType(input);
+        Assert.Equal(expected, result);
+    }
+
+    [Theory]
+    [InlineData("IMAGE/PNG", ".png")]
+    [InlineData("image/jpeg", ".jpe")]
+    public void GetExtension_IgnoresCase_AndReturnsTheFirstListedExtension(
+        string contentType, string expected)
+    {
+        var result = _sut.GetExtension(contentType);
+        Assert.Equal(expected, result);
+    }
+
     [Fact]
     public void GetExtension_UnknownContentType_ReturnsNull()
     {
