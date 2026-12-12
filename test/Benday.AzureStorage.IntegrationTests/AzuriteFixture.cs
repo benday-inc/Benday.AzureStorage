@@ -131,6 +131,14 @@ public sealed class AzuriteFixture : IDisposable
         SkipReason =
             "Azurite is not reachable at " + BlobServiceUri + " with OAuth enabled. " +
             "Start it with: azurite --oauth basic --cert <pem> --key <pem>.";
+
+        // In CI the emulator is supposed to be there, so an unreachable one is a real failure --
+        // skipping would hide it behind a green run with no tests in it.
+        if (!IsAvailable &&
+            string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(SkipReason + " CI=true, so this is a failure rather than a skip.");
+        }
     }
 
     public AzureStorageConfig Config { get; }

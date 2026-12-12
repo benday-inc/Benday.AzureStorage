@@ -2,7 +2,7 @@
 
 A single NuGet library for working with Azure Storage in .NET: blob repositories, Table Storage repositories, typed queue clients, health checks, DI helpers, and the `BlobBridge` for connecting entities that implement `IBlobOwner` to blob attachments (works with any storage backend -- Cosmos DB, Table Storage, EF Core, etc.).
 
-Targets .NET 8.0, 9.0, and 10.0.
+Targets .NET 10.0 and 11.0.
 
 Written by Benjamin Day  
 Pluralsight Author | Microsoft MVP  

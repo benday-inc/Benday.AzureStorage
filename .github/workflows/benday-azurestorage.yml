@@ -4,16 +4,20 @@ on:
   push:
     branches: [ "main" ]
     paths:
-      - 'src/Benday.AzureStorage/**'
-      - 'test/Benday.AzureStorage.UnitTests/**'
-      - 'test/Benday.AzureStorage.IntegrationTests/**'
+      - 'src/**'
+      - 'test/**'
+      - 'Benday.AzureStorage.slnx'
+      - 'global.json'
+      - 'start-azurite.ps1'
       - '.github/workflows/benday-azurestorage.yml'
   pull_request:
     branches: [ "main" ]
     paths:
-      - 'src/Benday.AzureStorage/**'
-      - 'test/Benday.AzureStorage.UnitTests/**'
-      - 'test/Benday.AzureStorage.IntegrationTests/**'
+      - 'src/**'
+      - 'test/**'
+      - 'Benday.AzureStorage.slnx'
+      - 'global.json'
+      - 'start-azurite.ps1'
       - '.github/workflows/benday-azurestorage.yml'
   workflow_dispatch:
 
@@ -23,20 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v5
+      - name: Setup .NET 10 and 11
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
-
-      - name: Setup .NET 9
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 9.0.x
-
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: 10.0.x
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Restore Benday.AzureStorage
         run: dotnet restore src/Benday.AzureStorage/Benday.AzureStorage.csproj
@@ -62,8 +58,63 @@ jobs:
           name: nuget-packages-azurestorage
           path: ./artifacts/*.nupkg
 
+  integration-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10 and 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+
+      # Azurite only accepts bearer tokens (needed for user-delegation SAS) when it runs with
+      # --oauth over HTTPS, so it needs a certificate before it starts. That rules out a
+      # `services:` container, which starts before checkout and can't take command arguments.
+      - name: Create a self-signed certificate for Azurite
+        run: |
+          mkdir -p devcert
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
+            -keyout devcert/azurite-key.pem -out devcert/azurite-cert.pem \
+            -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1,DNS:localhost"
+          chmod a+r devcert/*.pem
+
+      # Same script used for local development; it switches to OAuth + HTTPS when devcert/ exists.
+      - name: Start Azurite (Docker)
+        shell: pwsh
+        run: ./start-azurite.ps1
+
+      - name: Wait for Azurite
+        run: |
+          for i in $(seq 1 30); do
+            if curl --insecure --silent --output /dev/null https://127.0.0.1:10000/devstoreaccount1; then
+              echo "Azurite is up."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Azurite did not start in time."
+          docker logs azurite
+          exit 1
+
+      - name: Build integration tests (Release)
+        run: dotnet build test/Benday.AzureStorage.IntegrationTests/Benday.AzureStorage.IntegrationTests.csproj --configuration Release
+
+      # CI=true (set by the runner) makes the fixture fail rather than skip when Azurite is
+      # unreachable, so a broken emulator can't produce a green run with no real tests.
+      - name: Run integration tests
+        run: >-
+          dotnet test --project test/Benday.AzureStorage.IntegrationTests/Benday.AzureStorage.IntegrationTests.csproj
+          --configuration Release --no-build
+
+      - name: Azurite logs
+        if: ${{ failure() }}
+        run: docker logs azurite
+
   deploy:
-    needs: build
+    needs: [build, integration-tests]
     runs-on: ubuntu-latest
     environment: nuget-deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -77,10 +128,10 @@ jobs:
         with:
           name: nuget-packages-azurestorage
 
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v5
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       # Exchange the GitHub OIDC token for a short-lived (1 hour) NuGet API key
       - name: NuGet login (OIDC trusted publishing)
