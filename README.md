@@ -2,6 +2,10 @@
 
 A single NuGet library for working with Azure Storage in .NET: blob repositories, Table Storage repositories, typed queue clients, health checks, DI helpers, and the `BlobBridge` for connecting entities that implement `IBlobOwner` to blob attachments (works with any storage backend -- Cosmos DB, Table Storage, EF Core, etc.).
 
+[![NuGet](https://img.shields.io/nuget/v/Benday.AzureStorage.svg)](https://www.nuget.org/packages/Benday.AzureStorage/)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/Benday.AzureStorage.svg)](https://www.nuget.org/packages/Benday.AzureStorage/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
 Targets .NET 10.0 and 11.0.
 
 Written by Benjamin Day  
